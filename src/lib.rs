@@ -9,7 +9,7 @@
 //!   indexes written by 0.6 keep their 1.1× padded range. Size parallel side
 //!   arrays to `slot_capacity()`.
 //! - Empty input is accepted by every engine and yields an always-miss instance.
-//! - Index engines serialize into a checksummed, validated, platform-independent
+//! - The main index engines serialize into a checksummed, validated, platform-independent
 //!   byte form; the low-level [`MphIndex`] exposes the existing raw MPH payload
 //!   without an outer checksum. Hashing is bit-identical on x86_64, aarch64 and
 //!   other targets.
@@ -41,6 +41,8 @@ mod mmap_index;
 mod mph_backend;
 mod pgm;
 mod pgm_u128;
+#[cfg(feature = "phastr")]
+mod phastr_u64;
 mod prefetch;
 mod ptrhash25;
 mod simd_hash;
@@ -63,6 +65,8 @@ pub use hybrid_engine::{HybridBuilder, HybridError, HybridIndex, HybridStorageSt
 pub use membership::MembershipMode;
 pub use pgm::{PgmBuilder, PgmError, PgmIndex, PgmStats};
 pub use pgm_u128::{PgmIndexU128, PgmU128Error};
+#[cfg(feature = "phastr")]
+pub use phastr_u64::PhastRU64Index;
 /// Geometry and hashing options for the MPH builder used by [`IndexConfig`].
 pub use ptrhash25::BuildConfig as MphConfig;
 pub use ptrhash25::{MphExternalBuildError, MphExternalBuilder, MphIndex};

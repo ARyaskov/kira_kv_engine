@@ -736,6 +736,19 @@ assert_eq!(index.lookup_u64(7), None);
 Ok::<(), kira_kv_engine::IndexError>(())
 ```
 
+With the `phastr` Cargo feature, `PhastRU64Index` builds an in-memory exact
+dictionary from parallel slices of distinct keys and their corresponding values.
+It stores both arrays in MPH slot order. `lookup_u64` returns the verified slot
+and `get` reads its value. `build` uses one construction worker. Use
+`build_parallel(keys, values, threads)` to set a `NonZeroUsize` worker count.
+
+```rust
+let dict = kira_kv_engine::PhastRU64Index::build(&[7, 99], &[100, 0])?;
+assert_eq!(dict.get(99), Some(0));
+assert_eq!(dict.get(8), None);
+Ok::<(), kira_kv_engine::IndexError>(())
+```
+
 `contains_batch` pipelines Bloom probes and has the same membership guarantee as
 `contains`. For pipelined byte and u64 position lookups, a block with at least
 75% Bloom rejections causes the next block to check Bloom before fetching MPH

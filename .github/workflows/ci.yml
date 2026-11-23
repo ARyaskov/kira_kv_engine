@@ -50,6 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --release
       - run: cargo test --release --no-default-features
+      - run: cargo test --release --features phastr --test phastr_u64
 
   portable-x86:
     name: test without target-cpu (x86-64 baseline)

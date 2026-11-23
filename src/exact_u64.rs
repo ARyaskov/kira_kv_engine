@@ -24,6 +24,16 @@ impl IndexBuilder {
 }
 
 impl ExactU64Index {
+    /// Size of the MPH backend, excluding membership filters and original keys.
+    pub fn mph_bytes(&self) -> usize {
+        self.index.stats().mph_memory
+    }
+
+    /// Size of the MPH backend, membership filters and original key table.
+    pub fn memory_usage_bytes(&self) -> usize {
+        self.index.stats().total_memory + std::mem::size_of_val(&*self.keys_by_slot)
+    }
+
     /// Return the slot only when its original key equals the query.
     pub fn lookup_u64(&self, key: u64) -> Option<usize> {
         let slot = self.index.lookup_u64(key).ok()?;

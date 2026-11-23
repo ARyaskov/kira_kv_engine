@@ -16,6 +16,8 @@ categories = ["data-structures", "database"]
 default = ["parallel"]
 # Parallel builds on a persistent rayon pool (P-core pinned on hybrid CPUs).
 parallel = ["dep:rayon", "dep:core_affinity"]
+# Alternative in-memory exact u64 dictionary backed by PHastR.
+phastr = ["dep:sux", "dep:dsi-progress-logger", "dep:mem_dbg", "dep:rayon"]
 # Legacy feature names kept so existing `features = [...]` lists keep compiling.
 # They have no effect: SIMD paths are dispatched at runtime, the PGM engines are
 # always compiled in, and nothing in the crate uses serde/rkyv.
@@ -34,6 +36,9 @@ wyhash = "0.6"
 hashbrown = "0.16"
 memmap2 = "0.9"
 tempfile = "3"
+sux = { version = "0.15.4", optional = true, default-features = false, features = ["rayon"] }
+dsi-progress-logger = { version = "0.8.11", optional = true }
+mem_dbg = { version = "0.4.4", optional = true }
 
 [lints.clippy]
 # Index loops over parallel arrays are clearer than zipped iterators here.
@@ -49,6 +54,10 @@ rand = "0.8.5"
 [[example]]
 name = "million_build"
 required-features = ["parallel"]
+
+[[example]]
+name = "phastr_compare"
+required-features = ["phastr"]
 
 [[bench]]
 name = "engines"
