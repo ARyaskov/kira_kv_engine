@@ -13,7 +13,7 @@ categories = ["data-structures", "database"]
 
 
 [features]
-default = ["parallel"]
+default = ["parallel", "phastr"]
 # Parallel builds on a persistent rayon pool (P-core pinned on hybrid CPUs).
 parallel = ["dep:rayon", "dep:core_affinity"]
 # Alternative in-memory exact u64 dictionary backed by PHastR.

@@ -33,6 +33,17 @@ fn exact_get_uses_the_payload_for_each_key_and_rejects_misses() {
 }
 
 #[test]
+fn key_only_index_returns_slots_without_a_value_table() {
+    let index = PhastRU64Index::build_keys_parallel(&[7, 0, u64::MAX], NonZeroUsize::MIN).unwrap();
+    for (slot, &key) in index.keys_by_slot().iter().enumerate() {
+        assert_eq!(index.lookup_u64(key), Some(slot));
+        assert_eq!(index.get(key), Some(slot as u64));
+    }
+    assert_eq!(index.get(5), None);
+    assert_eq!(index.memory_usage_bytes(), index.mph_bytes() + 24);
+}
+
+#[test]
 fn small_inputs_and_invalid_builds() {
     let empty = PhastRU64Index::build(&[], &[]).unwrap();
     assert_eq!(empty.get(0), None);

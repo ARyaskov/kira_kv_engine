@@ -35,6 +35,21 @@ impl PhastRU64Index {
         if keys.len() != values.len() {
             return Err(IndexError::InvalidConfig("keys and values must have equal length"));
         }
+        Self::build_with_values(keys, Some(values), threads)
+    }
+
+    /// Build an exact key-to-slot index without allocating a separate value table.
+    ///
+    /// On this index, `get` returns the same slot as `lookup_u64`, as a `u64`.
+    pub fn build_keys_parallel(keys: &[u64], threads: NonZeroUsize) -> Result<Self, IndexError> {
+        Self::build_with_values(keys, None, threads)
+    }
+
+    fn build_with_values(
+        keys: &[u64],
+        values: Option<&[u64]>,
+        threads: NonZeroUsize,
+    ) -> Result<Self, IndexError> {
         if keys.is_empty() {
             return Ok(Self {
                 mph: None,
@@ -59,11 +74,13 @@ impl PhastRU64Index {
             }
         })?;
         let mut keys_by_slot = vec![0; keys.len()];
-        let mut values_by_slot = vec![0; keys.len()];
-        for (&key, &value) in keys.iter().zip(values) {
+        let mut values_by_slot = values.map_or_else(Vec::new, |_| vec![0; keys.len()]);
+        for (i, &key) in keys.iter().enumerate() {
             let slot = mph.get(key);
             keys_by_slot[slot] = key;
-            values_by_slot[slot] = value;
+            if let Some(values) = values {
+                values_by_slot[slot] = values[i];
+            }
         }
         Ok(Self {
             mph: Some(mph),
@@ -82,7 +99,13 @@ impl PhastRU64Index {
     /// Return the value for the exact key.
     #[inline]
     pub fn get(&self, key: u64) -> Option<u64> {
-        self.lookup_u64(key).map(|slot| self.values_by_slot[slot])
+        self.lookup_u64(key)
+            .map(|slot| self.values_by_slot.get(slot).copied().unwrap_or(slot as u64))
+    }
+
+    /// Original keys ordered by their MPH slots.
+    pub fn keys_by_slot(&self) -> &[u64] {
+        &self.keys_by_slot
     }
 
     /// Number of key-value pairs.

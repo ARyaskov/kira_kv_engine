@@ -29,8 +29,9 @@ for your machine). The static MPH is **minimal**: ids are exactly `[0, n)`.
 
 ### Decision table
 
-For an immutable `u64` → `u64` dictionary with exact point lookups, enable the
-`phastr` feature and build `PhastRU64Index` from matching key and value slices.
+For an immutable `u64` → `u64` dictionary with exact point lookups, use
+`PhastRU64Index` from the default `phastr` feature and build it from matching key
+and value slices.
 `get` checks the complete key and returns the value stored at its MPH slot.
 See the [local comparison with exact PtrHash25](performance/PHASTR_REPORT.md)
 for build time, retained size and end-to-end hit and miss timings.

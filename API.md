@@ -736,11 +736,13 @@ assert_eq!(index.lookup_u64(7), None);
 Ok::<(), kira_kv_engine::IndexError>(())
 ```
 
-With the `phastr` Cargo feature, `PhastRU64Index` builds an in-memory exact
+With the default `phastr` Cargo feature, `PhastRU64Index` builds an in-memory exact
 dictionary from parallel slices of distinct keys and their corresponding values.
 It stores both arrays in MPH slot order. `lookup_u64` returns the verified slot
 and `get` reads its value. `build` uses one construction worker. Use
 `build_parallel(keys, values, threads)` to set a `NonZeroUsize` worker count.
+`build_keys_parallel(keys, threads)` stores only the original keys and uses the
+verified MPH slot itself as the value.
 
 ```rust
 let dict = kira_kv_engine::PhastRU64Index::build(&[7, 99], &[100, 0])?;
