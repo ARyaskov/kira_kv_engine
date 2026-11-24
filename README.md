@@ -29,9 +29,9 @@ for your machine). The static MPH is **minimal**: ids are exactly `[0, n)`.
 
 ### Decision table
 
-For an immutable `u64` → `u64` dictionary with exact point lookups, use
-`PhastRU64Index` from the default `phastr` feature and build it from matching key
-and value slices.
+PtrHash25 backs the default static `Index`. For an immutable `u64` → `u64`
+dictionary with exact single-key lookups, enable the optional `phastr` feature
+and build `PhastRU64Index` from matching key and value slices.
 `get` checks the complete key and returns the value stored at its MPH slot.
 See the [local comparison with exact PtrHash25](performance/PHASTR_REPORT.md)
 for build time, retained size and end-to-end hit and miss timings.
@@ -156,7 +156,7 @@ let positions = hybrid.lookup_batch_u64_simd(&query_keys);
 
 ```toml
 [dependencies]
-kira_kv_engine = "0.12"
+kira_kv_engine = "0.13"
 ```
 
 The on-disk formats and parts of the API changed in 0.7 (see *Notes*); pin the

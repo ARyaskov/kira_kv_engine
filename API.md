@@ -736,7 +736,7 @@ assert_eq!(index.lookup_u64(7), None);
 Ok::<(), kira_kv_engine::IndexError>(())
 ```
 
-With the default `phastr` Cargo feature, `PhastRU64Index` builds an in-memory exact
+With the optional `phastr` Cargo feature, `PhastRU64Index` builds an in-memory exact
 dictionary from parallel slices of distinct keys and their corresponding values.
 It stores both arrays in MPH slot order. `lookup_u64` returns the verified slot
 and `get` reads its value. `build` uses one construction worker. Use

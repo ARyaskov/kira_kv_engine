@@ -50,4 +50,4 @@ Size is the backend's reported MPH storage plus eight bytes per stored key and e
 
 PHastR divides a bucket's seed choices across several layouts. Within each layout, cyclic shifts of occupancy words test many rotations together. Trying another layout can separate keys that collide under every rotation of the first one. Buckets that remain unplaced move to subsequent levels. We use the implementation from `sux` 0.15.4 with its default eight-bit seeds and four layouts. The paper's comparison uses PHast+ with wrapping on AMD EPYC. The measurements above use this engine's PtrHash25 on Intel. [Paper, v4](https://arxiv.org/pdf/2610.17833v4) · [PHastR in sux 0.15.4](https://docs.rs/sux/0.15.4/sux/func/struct.PHastR.html)
 
-The default `phastr` feature exposes the in-memory point dictionary. The sorted PGM engines serve range and neighbor queries separately.
+The optional `phastr` feature exposes the in-memory point dictionary. The sorted PGM engines serve range and neighbor queries separately.
