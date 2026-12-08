@@ -55,6 +55,8 @@ pub struct SpaceSaving {
     total_observed: u64,
     #[cfg(test)]
     probe_visits: std::cell::Cell<usize>,
+    #[cfg(test)]
+    heap_steps: usize,
 }
 
 impl SpaceSaving {
@@ -74,6 +76,8 @@ impl SpaceSaving {
             total_observed: 0,
             #[cfg(test)]
             probe_visits: std::cell::Cell::new(0),
+            #[cfg(test)]
+            heap_steps: 0,
         }
     }
 
@@ -167,6 +171,10 @@ impl SpaceSaving {
     fn sift_down(&mut self, mut pos: usize) {
         let n = self.heap.len();
         loop {
+            #[cfg(test)]
+            {
+                self.heap_steps += 1;
+            }
             let l = 2 * pos + 1;
             if l >= n {
                 return;
@@ -187,6 +195,10 @@ impl SpaceSaving {
 
     fn sift_up(&mut self, mut pos: usize) {
         while pos > 0 {
+            #[cfg(test)]
+            {
+                self.heap_steps += 1;
+            }
             let parent = (pos - 1) / 2;
             if self.counts[self.heap[pos] as usize] < self.counts[self.heap[parent] as usize] {
                 self.heap_swap(pos, parent);
@@ -387,6 +399,33 @@ mod tests {
         let key = inverse_splitmix(hash);
         assert_eq!(SpaceSaving::hash(key), hash);
         key
+    }
+
+    #[test]
+    fn observe_has_bounded_work_at_large_capacity() {
+        let capacity = 4096usize;
+        let observations = 1_000_000;
+        let mut tracker = SpaceSaving::new(capacity);
+        let max_heap_steps = capacity.ilog2() as usize + 1;
+        for i in 0..observations {
+            tracker.heap_steps = 0;
+            tracker.observe((i % (2 * capacity)) as u64);
+            assert!(
+                tracker.heap_steps <= max_heap_steps,
+                "observation {i} took {} heap steps",
+                tracker.heap_steps
+            );
+        }
+
+        // This fixed key stream is well distributed. The wrapping collision
+        // test separately bounds probe work for a pathological cluster.
+        assert!(
+            tracker.probe_visits.get() <= observations * 8,
+            "stream took {} probe visits",
+            tracker.probe_visits.get()
+        );
+        assert_eq!(tracker.len(), capacity);
+        assert_eq!(tracker.total_observed(), observations as u64);
     }
 
     #[test]

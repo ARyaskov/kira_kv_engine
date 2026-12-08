@@ -65,18 +65,6 @@ fn space_saving_matches_reference_bounds_on_zipf() {
 }
 
 #[test]
-fn observe_is_fast_at_large_capacity() {
-    // O(K) per observation would make 1M observations at K=4096 take seconds.
-    let mut ss = SpaceSaving::new(4096);
-    let t = std::time::Instant::now();
-    for i in 0..1_000_000u64 {
-        ss.observe(i % 8192);
-    }
-    let per = t.elapsed().as_nanos() as f64 / 1e6;
-    assert!(per < 2_000.0, "observe took {per:.0} ns");
-}
-
-#[test]
 fn dynamic_hot_tier_is_shareable_and_counts_drops() {
     use kira_kv_engine::DynamicHotTier;
     use std::sync::Arc;
