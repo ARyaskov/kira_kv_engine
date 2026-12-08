@@ -12,6 +12,7 @@ fuzz_target!(|data: &[u8]| {
             let r = pgm.range(k, k.wrapping_add(1000));
             assert!(r.end <= n);
         }
-        let _ = kira_kv_engine::PgmIndex::from_bytes(&pgm.to_bytes().unwrap()).expect("re-serialized");
+        let _ =
+            kira_kv_engine::PgmIndex::from_bytes(&pgm.to_bytes().unwrap()).expect("re-serialized");
     }
 });

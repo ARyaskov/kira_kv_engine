@@ -3,7 +3,13 @@ name: CI
 on:
   push:
     branches: [dev, main, master]
+    tags: ['v[0-9]*']
   pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -13,29 +19,40 @@ jobs:
     name: fmt + clippy + docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo clippy --all-targets --no-default-features -- -D warnings
-      - run: cargo doc --no-deps
+      - run: cargo fmt --manifest-path fuzz/Cargo.toml --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo clippy --locked --all-targets --no-default-features -- -D warnings
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo clippy --locked --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings
+      - run: cargo doc --locked --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
+
+  audit:
+    name: RustSec dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --file Cargo.lock --deny unsound --deny yanked
+      - run: cargo audit --file fuzz/Cargo.lock --deny unsound --deny yanked
 
   msrv:
     name: Rust 1.96 compatibility
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.96.0
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo check --lib
-      - run: cargo check --lib --no-default-features
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install 1.96.0 --profile minimal
+      - run: rustup default 1.96.0
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo check --locked --lib
+      - run: cargo check --locked --lib --no-default-features
 
   test:
     name: test (${{ matrix.os }})
@@ -45,24 +62,26 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --release
-      - run: cargo test --release --no-default-features
-      - run: cargo test --release --features phastr --test phastr_u64
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo test --locked --release
+      - run: cargo test --locked --release --no-default-features
+      - run: cargo test --locked --release --features phastr --test phastr_u64
 
   portable-x86:
     name: test without target-cpu (x86-64 baseline)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2.9.3
       # The repo's .cargo/config.toml sets -C target-cpu=x86-64-v3; dependents do
       # not get that. Override it so the AVX2/AES paths are reached only through
       # runtime detection, exactly as in a dependent crate.
-      - run: cargo test --release
+      - run: cargo test --locked --release
         env:
           RUSTFLAGS: -C target-cpu=x86-64
 
@@ -71,12 +90,11 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rust-src
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --target x86_64-unknown-linux-gnu -Zbuild-std --tests
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install nightly --profile minimal --component rust-src
+      - run: rustup default nightly
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo test --locked --target x86_64-unknown-linux-gnu -Zbuild-std --tests
         env:
           RUSTFLAGS: -Zsanitizer=address -C target-cpu=x86-64-v3
           ASAN_OPTIONS: detect_leaks=0
@@ -86,11 +104,54 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo install cargo-fuzz --locked
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install nightly --profile minimal
+      - run: rustup default nightly
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
       - run: |
           for t in index_from_bytes hybrid_from_bytes pgm_from_bytes pgm_u128_from_bytes dynamic_from_bytes; do
             cargo fuzz run "$t" -- -max_total_time=60 -rss_limit_mb=4096
           done
+
+  publish:
+    name: Publish to crates.io
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: [lint, audit, msrv, test, portable-x86]
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: crates-io-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Validate tag and check crates.io
+        id: version
+        run: |
+          version=$(cargo +stable metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "kira_kv_engine") | .version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+          index=$(curl --fail --silent --show-error --retry 3 \
+            https://index.crates.io/ki/ra/kira_kv_engine)
+          published=$(jq -sc --arg version "$version" 'any(.[]; .vers == $version)' <<< "$index")
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [[ "$published" == true ]]; then
+            echo "kira_kv_engine $version is already on crates.io"
+          fi
+      - uses: rust-lang/crates-io-auth-action@v1.0.6
+        if: steps.version.outputs.published == 'false'
+        id: auth
+      - run: cargo +stable publish --locked
+        if: steps.version.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
